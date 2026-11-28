@@ -1,78 +1,74 @@
-/**
- * JHSFL Cloudflare Worker adapter
- * Original credit: JH a.k.a Dhika - FIONY BOT
- *
- * IMPORTANT:
- * - This is a deployment scaffold, not a guarantee that the original resolver
- *   will work unchanged on Cloudflare Workers.
- * - The original source relies on runtime-specific Node APIs and a SafelinkU
- *   verification flow that may change or reject automated requests.
- * - Use only for links you are authorized to resolve.
- */
 
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request) {
     const cors = {
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Content-Type": "application/json"
     };
 
+    const json = (data, status = 200) =>
+      new Response(JSON.stringify(data, null, 2), {
+        status,
+        headers: cors
+      });
+
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: cors });
+      return new Response(null, {
+        status: 204,
+        headers: cors
+      });
     }
 
     const url = new URL(request.url);
+
     if (url.pathname === "/") {
-      return Response.json({
+      return json({
         status: true,
         name: "JHSFL Worker",
-        usage: "/resolve?url=https%3A%2F%2Fsfl.gl%2F...",
-        note: "Resolver logic must be ported and tested for the Workers runtime."
-      }, { headers: cors });
+        author: "JH a.k.a Dhika",
+        usage: "/resolve?url=https://sfl.gl/xxxxx"
+      });
     }
 
     if (url.pathname !== "/resolve") {
-      return Response.json({ status: false, error: "Endpoint tidak ditemukan." }, {
-        status: 404, headers: cors
-      });
+      return json({
+        status: false,
+        error: "Endpoint tidak ditemukan"
+      }, 404);
     }
 
     const input = url.searchParams.get("url");
+
     if (!input) {
-      return Response.json({ status: false, error: "Parameter url wajib diisi." }, {
-        status: 400, headers: cors
-      });
+      return json({
+        status: false,
+        error: "Parameter url wajib diisi"
+      }, 400);
     }
 
-    let parsed;
     try {
-      parsed = new URL(input);
+      const target = new URL(input);
+
+      if (
+        !["http:", "https:"].includes(target.protocol) ||
+        !/(^|\.)sfl\.gl$/i.test(target.hostname)
+      ) {
+        return json({
+          status: false,
+          error: "Link harus berasal dari sfl.gl"
+        }, 400);
+      }
+
+      return json({
+        status: false,
+        error: "Mesin resolver SafelinkU belum diimplementasikan"
+      }, 501);
+
     } catch {
-      return Response.json({ status: false, error: "URL tidak valid." }, {
-        status: 400, headers: cors
-      });
+      return json({
+        status: false,
+        error: "URL tidak valid"
+      }, 400);
     }
-
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      return Response.json({ status: false, error: "Hanya URL HTTP/HTTPS yang didukung." }, {
-        status: 400, headers: cors
-      });
-    }
-
-    if (!/(^|\.)sfl\.gl$/i.test(parsed.hostname)) {
-      return Response.json({ status: false, error: "Link harus dari domain sfl.gl." }, {
-        status: 400, headers: cors
-      });
-    }
-
-    // Deliberately do not fetch arbitrary destinations or claim a resolved URL.
-    // Port the resolver implementation here after testing compatibility with
-    // Cloudflare Workers (fetch, cookie handling, nodejs_compat crypto).
-    return Response.json({
-      status: false,
-      error: "Resolver JHSFL belum dipasang pada adapter ini.",
-      detail: "Ini scaffold deployment. Logika resolver dari Sfl.txt perlu dipindahkan dan diuji untuk runtime Cloudflare Workers."
-    }, { status: 501, headers: cors });
   }
 };
