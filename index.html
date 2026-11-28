@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>JHSFL Link Resolver</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #0b1020; color: #e5e7eb; display: grid; place-items: center; padding: 22px; }
+    main { width: min(100%, 620px); background: #121a2b; border: 1px solid #293449; border-radius: 20px; padding: 24px; box-shadow: 0 20px 60px #0006; }
+    h1 { margin: 0 0 6px; font-size: 1.55rem; }
+    .sub, .hint { color: #9ca3af; line-height: 1.5; }
+    label { display: block; font-weight: 650; margin: 18px 0 8px; }
+    input { width: 100%; padding: 13px 14px; border: 1px solid #374151; border-radius: 11px; background: #0b1220; color: #f9fafb; font: inherit; }
+    input:focus { outline: 2px solid #60a5fa; border-color: transparent; }
+    button { border: 0; border-radius: 11px; padding: 12px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+    .primary { margin-top: 16px; width: 100%; color: #08111f; background: #93c5fd; }
+    .secondary { background: #263449; color: #e5e7eb; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .result { margin-top: 18px; padding: 14px; border-radius: 12px; background: #0b1220; border: 1px solid #293449; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 10px 0 0; color: #d1d5db; }
+    .status { font-size: .92rem; color: #bfdbfe; }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .row button { flex: 0 0 auto; }
+    .note { margin-top: 18px; padding: 12px; border-left: 3px solid #fbbf24; background: #292313; color: #fde68a; border-radius: 8px; font-size: .9rem; line-height: 1.5; }
+    footer { margin-top: 20px; color: #6b7280; font-size: .8rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>JHSFL Link Resolver</h1>
+    <p class="sub">Antarmuka HTML untuk memanggil Cloudflare Worker JHSFL.</p>
+
+    <label for="worker">URL Cloudflare Worker</label>
+    <input id="worker" type="url" placeholder="https://nama-worker.username.workers.dev" autocomplete="url">
+
+    <label for="sfl">Link SafelinkU (sfl.gl)</label>
+    <input id="sfl" type="url" placeholder="https://sfl.gl/xxxxx" autocomplete="url">
+
+    <button class="primary" id="resolve">Proses link</button>
+
+    <section class="result" aria-live="polite">
+      <div class="row" style="justify-content:space-between">
+        <strong>Hasil</strong>
+        <button class="secondary" id="copy" type="button" disabled>Salin JSON</button>
+      </div>
+      <div class="status" id="status">Masukkan URL Worker dan link sfl.gl.</div>
+      <pre id="output">{ }</pre>
+    </section>
+
+    <div class="note">
+      Catatan: HTML ini hanya antarmuka. Starter Worker yang disertakan masih berupa kerangka dan endpoint
+      <code>/resolve</code> akan memberi HTTP 501 sampai logika resolver benar-benar dipindahkan dan diuji.
+      Jadi halaman ini belum dapat menghasilkan link tujuan dengan starter saat ini.
+    </div>
+
+    <footer>Credit sumber: JH a.k.a Dhika — FIONY BOT. Gunakan hanya untuk link yang memang berhak kamu akses.</footer>
+  </main>
+
+  <script>
+    const workerInput = document.getElementById("worker");
+    const sflInput = document.getElementById("sfl");
+    const resolveButton = document.getElementById("resolve");
+    const copyButton = document.getElementById("copy");
+    const statusEl = document.getElementById("status");
+    const outputEl = document.getElementById("output");
+    let latestJson = "";
+
+    function show(status, data) {
+      statusEl.textContent = status;
+      latestJson = JSON.stringify(data, null, 2);
+      outputEl.textContent = latestJson;
+      copyButton.disabled = false;
+    }
+
+    resolveButton.addEventListener("click", async () => {
+      const worker = workerInput.value.trim().replace(/\/+$/, "");
+      const sfl = sflInput.value.trim();
+
+      if (!worker || !sfl) {
+        show("Lengkapi kedua URL terlebih dahulu.", {
+          status: false, error: "URL Worker dan URL sfl.gl wajib diisi."
+        });
+        return;
+      }
+
+      let workerUrl, sflUrl;
+      try {
+        workerUrl = new URL(worker);
+        sflUrl = new URL(sfl);
+      } catch {
+        show("Format URL tidak valid.", { status: false, error: "Periksa kembali URL." });
+        return;
+      }
+
+      if (!["https:", "http:"].includes(workerUrl.protocol) ||
+          !["https:", "http:"].includes(sflUrl.protocol) ||
+          !/(^|\.)sfl\.gl$/i.test(sflUrl.hostname)) {
+        show("URL tidak memenuhi validasi.", {
+          status: false, error: "Worker harus berupa URL HTTP/HTTPS dan link harus dari sfl.gl."
+        });
+        return;
+      }
+
+      resolveButton.disabled = true;
+      resolveButton.textContent = "Memproses…";
+      statusEl.textContent = "Menghubungi Worker…";
+      outputEl.textContent = "";
+      copyButton.disabled = true;
+
+      try {
+        const endpoint = new URL("/resolve", workerUrl.origin);
+        endpoint.searchParams.set("url", sflUrl.href);
+        const response = await fetch(endpoint.toString(), { method: "GET" });
+        const text = await response.text();
+        let data;
+        try { data = JSON.parse(text); }
+        catch { data = { status: false, error: "Worker mengirim respons bukan JSON.", raw: text }; }
+        show(`HTTP ${response.status}`, data);
+      } catch (error) {
+        show("Gagal menghubungi Worker. Periksa URL dan konfigurasi CORS.", {
+          status: false, error: error.message
+        });
+      } finally {
+        resolveButton.disabled = false;
+        resolveButton.textContent = "Proses link";
+      }
+    });
+
+    copyButton.addEventListener("click", async () => {
+      if (!latestJson) return;
+      try {
+        await navigator.clipboard.writeText(latestJson);
+        copyButton.textContent = "Tersalin!";
+        setTimeout(() => { copyButton.textContent = "Salin JSON"; }, 1400);
+      } catch {
+        statusEl.textContent = "Clipboard tidak tersedia di browser ini.";
+      }
+    });
+  </script>
+</body>
+</html>
