@@ -1,10 +1,9 @@
 /*
   Resolver sfl.gl untuk Cloudflare Pages Functions.
-  Credits: skrip asli oleh JH a.k.a Dhika (Fiony Alveria♡). Mohon credit jangan dihapus.
+  Credits: resolver sfl.gl oleh jiyy (jiyy developer). Cloudflare Workers + tampilan oleh jiyy developer.
 */
 
-const AUTHOR = 'JH a.k.a Dhika';
-const FAV = 'Fiony Alveria♡';
+const AUTHOR = 'jiyy developer';
 // Nilai tetap dari skrip asli, ikut dikirim di dalam _token ke server sfl.gl
 const CLIENT_TAG = '4820296e36927b3c70c677d7e6b3941c020bfd8b5ddd5ba0573828f9f65413bc';
 
@@ -199,7 +198,7 @@ async function resolveLink(startUrl) {
 }
 
 async function run(input) {
-  const out = { status: true, author_skrep: AUTHOR, kesayangan: FAV, data: { author: '', title: '', media: [] } };
+  const out = { status: true, author_skrep: AUTHOR, data: { author: '', title: '', media: [] } };
   try {
     const m = String(input || '').match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*sfl\.gl(?:\/[^\s]*)?/i);
     if (!m) throw new SflError('Link harus dari domain sfl.gl.', String(input || ''));
