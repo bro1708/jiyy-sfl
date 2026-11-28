@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buka link sfl.gl</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔗</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eef3; --surface:#ffffff; --ink:#0f1c2e; --muted:#51627a;
+  --line:#c7d2de; --accent:#0b7a6b; --accent-ink:#ffffff; --err:#b3261e;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0c1624;--surface:#142235;--ink:#e8eef5;--muted:#93a4bb;--line:#26384f;--accent:#35c2ad;--accent-ink:#06211c;--err:#ff8a80}
+}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
+  font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;
+  line-height:1.5;display:flex;justify-content:center;padding:28px 18px calc(28px + env(safe-area-inset-bottom,0))}
+main{width:100%;max-width:520px}
+h1{font-size:clamp(2.2rem,9vw,3.4rem);line-height:1.02;font-weight:800;letter-spacing:-.03em;margin:8px 0 12px}
+p.lead{margin:0 0 28px;color:var(--muted);max-width:44ch}
+label{display:block;font-weight:600;margin-bottom:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input{flex:1 1 220px;min-width:0;font:inherit;padding:14px 14px;border:2px solid var(--line);border-radius:12px;
+  background:var(--surface);color:var(--ink)}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;font-weight:600;padding:14px 20px;border:0;border-radius:12px;background:var(--accent);
+  color:var(--accent-ink);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button:disabled{opacity:.55;cursor:wait}
+.rail{display:none;margin-top:26px}
+.rail.on{display:block}
+.track{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.fill{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .4s linear}
+.stage{margin:10px 0 0;font-weight:600}
+.hint{margin:2px 0 0;color:var(--muted);font-size:.92rem}
+.card{margin-top:26px;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:18px}
+.card h2{margin:0 0 4px;font-size:1.5rem;letter-spacing:-.02em;overflow-wrap:anywhere}
+.url{margin:0 0 16px;color:var(--muted);overflow-wrap:anywhere}
+.card.bad{border-color:var(--err)}
+.card.bad h2{color:var(--err);font-size:1.15rem}
+details{margin-top:10px;color:var(--muted);font-size:.9rem}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}
+footer{margin-top:40px;color:var(--muted);font-size:.85rem}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Buka link sfl.gl tanpa nunggu iklan</h1>
+  <p class="lead">Tempel link sfl.gl, lalu tunggu sekitar 20 detik. Link tujuan akan muncul di bawah.</p>
+
+  <label for="u">Link sfl.gl</label>
+  <div class="row">
+    <input id="u" type="url" inputmode="url" autocomplete="off" placeholder="https://sfl.gl/abc123">
+    <button id="go" type="button">Ambil link tujuan</button>
+  </div>
+
+  <div class="rail" id="rail" aria-live="polite">
+    <div class="track"><div class="fill" id="fill"></div></div>
+    <p class="stage" id="stage">Membuka link…</p>
+    <p class="hint">Server perlu menunggu timer 12 dan 5 detik, jadi jangan tutup halaman ini.</p>
+  </div>
+
+  <section class="card" id="ok" hidden>
+    <h2 id="host"></h2>
+    <p class="url" id="dest"></p>
+    <div class="row">
+      <button id="open" type="button">Buka link</button>
+      <button id="copy" type="button" class="ghost">Salin</button>
+    </div>
+  </section>
+
+  <section class="card bad" id="bad" hidden>
+    <h2 id="msg"></h2>
+    <details><summary>Detail teknis</summary><pre id="raw"></pre></details>
+  </section>
+
+  <footer>Script resolver oleh JH a.k.a Dhika. Hanya untuk link sfl.gl.</footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const stages = [
+  [0, 'Membuka link…', 8],
+  [3, 'Menunggu timer 12 detik…', 45],
+  [15, 'Menunggu timer 5 detik…', 80],
+  [20, 'Mengambil link tujuan…', 94],
+];
+let tick, dest = '';
+
+function setBusy(on) {
+  $('go').disabled = on;
+  $('rail').classList.toggle('on', on);
+  clearInterval(tick);
+  if (!on) return;
+  const t0 = Date.now();
+  const paint = () => {
+    const s = (Date.now() - t0) / 1000;
+    const cur = [...stages].reverse().find((x) => s >= x[0]);
+    $('stage').textContent = cur[1];
+    $('fill').style.width = cur[2] + '%';
+  };
+  paint();
+  tick = setInterval(paint, 500);
+}
+
+async function resolve() {
+  const url = $('u').value.trim();
+  $('ok').hidden = $('bad').hidden = true;
+  if (!/sfl\.gl/i.test(url)) return showError('Link harus dari domain sfl.gl.', '');
+  setBusy(true);
+  try {
+    const r = await fetch('/api/resolve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    const j = await r.json();
+    if (!j.status) return showError(j.error || 'Gagal memproses link.', j.raw || '');
+    dest = j.data.media[0].url;
+    $('host').textContent = j.data.author;
+    $('dest').textContent = dest;
+    $('ok').hidden = false;
+  } catch (e) {
+    showError('Tidak bisa menghubungi server. Cek koneksi lalu coba lagi.', String(e));
+  } finally {
+    setBusy(false);
+  }
+}
+
+function showError(m, raw) {
+  setBusy(false);
+  $('msg').textContent = m;
+  $('raw').textContent = raw;
+  $('bad').hidden = false;
+  $('bad').querySelector('details').hidden = !raw;
+}
+
+$('go').onclick = resolve;
+$('u').addEventListener('keydown', (e) => { if (e.key === 'Enter') resolve(); });
+$('open').onclick = () => window.open(dest, '_blank', 'noopener');
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(dest); $('copy').textContent = 'Tersalin'; }
+  catch { $('copy').textContent = 'Gagal menyalin'; }
+  setTimeout(() => ($('copy').textContent = 'Salin'), 1500);
+};
+</script>
+</body>
+</html>
