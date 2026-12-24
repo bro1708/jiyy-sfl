@@ -15,3 +15,12 @@
 - `sfile.co`: validates and returns the canonical source page for opening. It does not bypass Sfile timers, ads, CAPTCHA, passcodes, or access protections.
 
 This package has not been live-tested against the third-party services. Their markup and policies can change.
+
+
+## Endpoint terpisah
+
+- `POST /sfl` — khusus URL `sfl.gl`
+- `POST /bicolink` — khusus URL `bicolink.com` atau `bico.link`
+- Keduanya menerima JSON: `{"url":"https://..."}`
+- Keduanya juga mendukung `GET /sfl?url=...` dan `GET /bicolink?url=...`.
+- Alias kompatibilitas `/api/sfl`, `/api/bicolink`, dan `/api/resolve` tetap tersedia.
